@@ -1,5 +1,25 @@
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
+
+
+def _is_kaggle_runtime() -> bool:
+    return (
+        "KAGGLE_KERNEL_RUN_TYPE" in os.environ
+        or os.path.exists("/kaggle/input")
+    )
+
+
+def _default_train_file() -> str:
+    if _is_kaggle_runtime():
+        return "/kaggle/input/datasets/hatus30/dataset/train-00000-of-00001.parquet"
+    return "data/train-00000-of-00001.parquet"
+
+
+def _default_valid_file() -> str:
+    if _is_kaggle_runtime():
+        return "/kaggle/input/datasets/hatus30/dataset/valid-00000-of-00001.parquet"
+    return "data/valid-00000-of-00001.parquet"
 
 
 @dataclass
@@ -7,8 +27,8 @@ class Config:
     # ------------------------------------------------------------------
     # Đường dẫn dữ liệu
     # ------------------------------------------------------------------
-    train_file:  str = "data/train.parquet"       # hoặc .json tùy dataset
-    valid_file:  str = "data/valid.parquet"
+    train_file:  str = field(default_factory=_default_train_file)
+    valid_file:  str = field(default_factory=_default_valid_file)
     output_dir:  str = "checkpoints"          # lưu checkpoint
     log_dir:     str = "logs"                 # lưu loss log
 
@@ -92,14 +112,14 @@ class Config:
 
     def model_kwargs(self):
         """Trả về dict truyền thẳng vào Transformer.__init__()"""
-        return dict(
-            d_model    = self.d_model,
-            num_layers = self.num_layers,
-            num_heads  = self.num_heads,
-            d_ff       = self.d_ff,
-            dropout    = self.dropout,
-            pad_idx    = self.pad_idx,
-        )
+        return {
+            "d_model": self.d_model,
+            "num_layers": self.num_layers,
+            "num_heads": self.num_heads,
+            "d_ff": self.d_ff,
+            "dropout": self.dropout,
+            "pad_idx": self.pad_idx,
+        }
 
     def summary(self):
         """In tóm tắt config ra màn hình."""
