@@ -2,7 +2,7 @@ import math
 import torch.nn as nn
 
 from attention import MultiHeadAttention, scaled_dot_product_attention
-from layer import PositionalEncoding, FeedForwardNetwork
+from layer import PositionalEncoding, RMSNorm, SwiGLU
 
 
 class DecoderLayer(nn.Module):
@@ -24,11 +24,11 @@ class DecoderLayer(nn.Module):
         # 2. Cross-attention: Q từ decoder, K/V từ encoder output
         self.cross_attn = MultiHeadAttention(d_model, num_heads, dropout)
         # 3. FFN
-        self.ffn        = FeedForwardNetwork(d_model, d_ff, dropout)
+        self.ffn        = SwiGLU(d_model, d_ff, dropout)
 
-        self.norm1 = nn.LayerNorm(d_model)
-        self.norm2 = nn.LayerNorm(d_model)
-        self.norm3 = nn.LayerNorm(d_model)
+        self.norm1 = RMSNorm(d_model)
+        self.norm2 = RMSNorm(d_model)
+        self.norm3 = RMSNorm(d_model)
 
         self.dropout = nn.Dropout(dropout)
 
@@ -105,7 +105,7 @@ class TransformerDecoder(nn.Module):
             for _ in range(num_layers)
         ])
 
-        self.norm    = nn.LayerNorm(d_model)
+        self.norm    = RMSNorm(d_model)
         self.fc_out  = nn.Linear(d_model, vocab_size)  # project ra vocab
 
         self._init_weights()

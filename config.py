@@ -81,6 +81,7 @@ class Config:
     adam_beta1:  float = 0.9
     adam_beta2:  float = 0.98
     adam_eps:    float = 1e-9
+    weight_decay: float = 0.01
 
     # Label smoothing (cải tiến so với paper gốc, giúp tránh overfit)
     label_smoothing: float = 0.1

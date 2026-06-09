@@ -1,6 +1,7 @@
+import math
+
 import torch
 import torch.nn as nn
-import math
 
 
 class PositionalEncoding(nn.Module):
@@ -19,20 +20,19 @@ class PositionalEncoding(nn.Module):
         super().__init__()
         self.dropout = nn.Dropout(dropout)
 
-        pe = torch.zeros(max_len, d_model)               # (max_len, d_model)
+        pe = torch.zeros(max_len, d_model)  # (max_len, d_model)
         position = torch.arange(0, max_len).unsqueeze(1).float()  # (max_len, 1)
 
-        # Dùng log-space để tính div_term ổn định hơn
         div_term = torch.exp(
             torch.arange(0, d_model, 2).float()
             * (-math.log(10000.0) / d_model)
-        )                                                 # (d_model/2,)
+        )  # (d_model/2,)
 
-        pe[:, 0::2] = torch.sin(position * div_term)     # chiều chẵn
-        pe[:, 1::2] = torch.cos(position * div_term)     # chiều lẻ
+        pe[:, 0::2] = torch.sin(position * div_term)
+        pe[:, 1::2] = torch.cos(position * div_term)
 
-        pe = pe.unsqueeze(0)                              # (1, max_len, d_model)
-        self.register_buffer("pe", pe)                   # không train, nhưng lưu vào state_dict
+        pe = pe.unsqueeze(0)  # (1, max_len, d_model)
+        self.register_buffer("pe", pe)
 
     def forward(self, x):
         """
@@ -45,25 +45,20 @@ class PositionalEncoding(nn.Module):
         return self.dropout(x)
 
 
-class FeedForwardNetwork(nn.Module):
+class RMSNorm(nn.Module):
     """
-    Position-wise Feed-Forward Network theo paper gốc.
-    FFN(x) = max(0, xW1 + b1)W2 + b2
+    Root Mean Square Layer Normalization theo Zhang & Sennrich (2019).
+    RMSNorm(x) = x / RMS(x) * weight
 
     Args:
-        d_model: chiều embedding (512)
-        d_ff:    chiều ẩn bên trong FFN (2048 theo paper, tức gấp 4 lần d_model)
-        dropout: dropout sau lớp đầu tiên
+        d_model: chiều embedding
+        eps: hằng số nhỏ để tránh chia cho 0
     """
 
-    def __init__(self, d_model: int, d_ff: int, dropout: float = 0.1):
+    def __init__(self, d_model: int, eps: float = 1e-8):
         super().__init__()
-        self.net = nn.Sequential(
-            nn.Linear(d_model, d_ff),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-            nn.Linear(d_ff, d_model),
-        )
+        self.eps = eps
+        self.weight = nn.Parameter(torch.ones(d_model))
 
     def forward(self, x):
         """
@@ -72,4 +67,36 @@ class FeedForwardNetwork(nn.Module):
         Returns:
             (batch, seq_len, d_model)
         """
-        return self.net(x)
+        rms = torch.rsqrt(x.pow(2).mean(dim=-1, keepdim=True) + self.eps)
+        return self.weight * x * rms
+
+
+class SwiGLU(nn.Module):
+    """
+    SwiGLU Feed-Forward Network kiểu LLaMA.
+    SwiGLU(x) = down_proj(SiLU(gate_proj(x)) * up_proj(x))
+
+    Args:
+        d_model: chiều embedding (512)
+        d_ff: chiều ẩn bên trong FFN (2048)
+        dropout: dropout sau phần gated activation
+    """
+
+    def __init__(self, d_model: int, d_ff: int, dropout: float = 0.1):
+        super().__init__()
+        self.gate_proj = nn.Linear(d_model, d_ff)
+        self.up_proj = nn.Linear(d_model, d_ff)
+        self.down_proj = nn.Linear(d_ff, d_model)
+        self.activation = nn.SiLU()
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        """
+        Args:
+            x: (batch, seq_len, d_model)
+        Returns:
+            (batch, seq_len, d_model)
+        """
+        x = self.activation(self.gate_proj(x)) * self.up_proj(x)
+        x = self.dropout(x)
+        return self.down_proj(x)

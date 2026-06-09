@@ -96,6 +96,18 @@ class Transformer(nn.Module):
             dropout=dropout,
         )
 
+        self._tie_weights(src_vocab_size, tgt_vocab_size)
+
+    def _tie_weights(self, src_vocab_size: int, tgt_vocab_size: int):
+        if src_vocab_size != tgt_vocab_size:
+            raise ValueError(
+                "Weight tying cần src_vocab_size và tgt_vocab_size bằng nhau, "
+                f"nhưng nhận {src_vocab_size} và {tgt_vocab_size}."
+            )
+
+        self.decoder.embedding = self.encoder.embedding
+        self.decoder.fc_out.weight = self.encoder.embedding.weight
+
     def forward(self, src, tgt):
         """
         Dùng trong lúc training (teacher forcing — truyền tgt thật vào decoder).

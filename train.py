@@ -12,7 +12,7 @@ import numpy as np
 
 import torch
 import torch.nn as nn
-from torch.optim import Adam
+from torch.optim import AdamW
 
 import sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -233,10 +233,11 @@ def main():
     # --- Loss, Optimizer, Scheduler ---
     criterion = LabelSmoothingLoss(vocab_size, CFG.pad_idx, CFG.label_smoothing)
 
-    optimizer = Adam(
+    optimizer = AdamW(
         model.parameters(),
         betas=(CFG.adam_beta1, CFG.adam_beta2),
         eps=CFG.adam_eps,
+        weight_decay=CFG.weight_decay,
     )
 
     scheduler = WarmupScheduler(optimizer, CFG.d_model, CFG.warmup_steps)
