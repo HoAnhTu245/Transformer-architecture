@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from config import CFG
 from dataset import setup_data
-from model import Transformer
+from transformer import Transformer
 
 
 # ------------------------------------------------------------------
